@@ -6,6 +6,7 @@ import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import kotlin.io.path.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -36,7 +37,10 @@ suspend fun getInput(year: Int, day: Int): String {
                 it.get("https://adventofcode.com/$year/day/$day/input")
                     .bodyAsText()
                     .trim()
-                    .also(path::writeText)
+                    .also { text ->
+                        path.parent?.createDirectories()
+                        path.writeText(text)
+                    }
             }
         }
     }
