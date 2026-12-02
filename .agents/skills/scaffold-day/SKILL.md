@@ -7,6 +7,18 @@ description: Scaffold an Advent of Code day in this repository without solving i
 
 The goal is to leave the repository ready for the user to solve the puzzle themselves.
 
+## Automation compliance
+
+The bundled fetcher follows the [r/adventofcode automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation/):
+
+- Inputs are cached after the first download. `--force` refreshes one manually.
+- Puzzle text is cached for five minutes, so reruns do not repeat requests. `--refresh-puzzle` forces a fresh copy, for example after part 2 unlocks.
+- Requests are throttled per request type to at most one every two minutes. If the fetcher reports a throttle, wait the stated time; do not bypass it.
+- The `User-Agent` is built from the `origin` remote URL and `git config user.email`.
+- The fetcher never submits answers.
+
+Do not call the fetcher in a loop or on a schedule.
+
 ## Guardrails
 
 - **Do not solve the puzzle.** Create only stubs and tests. Do not add parsing, helpers, formulas, algorithms, comments describing the approach, or hints.
@@ -59,7 +71,7 @@ Run the bundled fetcher from the repository root:
 python3 .agents/skills/scaffold-day/scripts/fetch_puzzle.py <year> <day>
 ```
 
-It prints the puzzle title, whether part 2 is unlocked, the path to a plain-text copy of the puzzle, and the input path. It writes the input to:
+It prints the puzzle title, whether part 2 is unlocked, the path to the cached plain-text puzzle, and the input path. It writes the input to:
 
 ```text
 <year>/src/main/resources/Day<NN>.txt
@@ -69,7 +81,11 @@ The input is gitignored, so leave it untracked.
 
 If the script reports that the session cookie is missing or expired, ask the user to refresh `.secrets/aoc-session-cookie`. Do not attempt another authentication route or ask for the cookie in chat.
 
+The script stops before making a request if it cannot infer the repository URL from the `origin` remote or the email address from `git config user.email`. Ask the user to configure them; do not hard-code either value.
+
 If the input file already exists, the script preserves it unless `--force` is passed. Do not pass `--force` without the user asking.
+
+If part 2 was locked on a previous run and has since unlocked, rerun with `--refresh-puzzle` after the throttle window to get the current puzzle page.
 
 ## 4. Read the puzzle text
 

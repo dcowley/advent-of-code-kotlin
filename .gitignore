@@ -1,4 +1,5 @@
 .secrets
+.cache/
 */src/**/*.txt
 */src/**/*_naive.kt
 
