@@ -1,6 +1,6 @@
 ---
 name: scaffold-day
-description: Scaffold an Advent of Code day in this repository without solving it. Use whenever the user asks to prepare, scaffold, set up, or start an AoC day, including phrases like "prepare this repo for day 3", "scaffold the next puzzle", "set up tomorrow's Advent of Code", or "start day 5 of 2026". This skill creates the branch, input file, solution stubs, and example tests only; it must not implement or hint at the puzzle solution.
+description: Scaffold an Advent of Code day in this repository without solving it. Use whenever the user asks to prepare, scaffold, set up, or start an AoC day, including phrases like "prepare this repo for day 3", "scaffold the next puzzle", "set up tomorrow's Advent of Code", or "start day 5 of 2026". This skill creates the input file, solution stubs, and example tests only; it must not implement or hint at the puzzle solution.
 ---
 
 # Scaffold an Advent of Code Day
@@ -24,8 +24,8 @@ Do not call the fetcher in a loop or on a schedule.
 - **Do not solve the puzzle.** Create only stubs and tests. Do not add parsing, helpers, formulas, algorithms, comments describing the approach, or hints.
 - **Do not invent tests.** Add only examples with concrete inputs and expected results printed in the puzzle. If an example has no concrete expected value, skip it.
 - **Do not overwrite user work.** If the target solution, test, or input already exists, stop and ask before changing it.
-- **Do not commit or push** unless the user explicitly asks.
-- **Stop and ask** if the working tree is dirty, the target branch already exists, or the target year module is missing. These cases could mix unrelated work or invent project structure.
+- **Do not manage git branches or commit/push.** Work on whatever branch is currently checked out; never create, switch, or delete branches.
+- **Stop and ask** if the target year module is missing, since that would invent project structure.
 
 ## 1. Work out the target year and day
 
@@ -42,26 +42,11 @@ If the user says "next puzzle", "next day", or similar:
 
 Validate that the day is between 1 and 25. If the target module does not exist, ask before creating it.
 
-## 2. Check the repository state
+## 2. Check for existing files
 
-Run these checks before creating anything:
+Use zero-padded day numbers in file names: `Day02.kt`, `Day02Test.kt`.
 
-```bash
-git status --porcelain
-git branch --list "<year>/<day>"
-```
-
-Use zero-padded day numbers in branch and file names: `2026/02`, `Day02.kt`, `Day02Test.kt`.
-
-If `git status --porcelain` prints anything, stop and ask how to proceed. If the branch already exists, stop and ask whether to switch to it or choose another name. Also check that the target `DayNN.kt` and `DayNNTest.kt` do not already exist.
-
-Create the branch from `main`:
-
-```bash
-git switch -c "<year>/<day>" main
-```
-
-If the repository's recent branches use a different naming pattern for that year, follow the established pattern instead of forcing `<year>/<day>`.
+Check that the target `DayNN.kt` and `DayNNTest.kt` do not already exist. If either does, stop and ask.
 
 ## 3. Fetch the puzzle and input
 
@@ -159,11 +144,10 @@ The tests are expected to fail until the user implements the stubs. If compilati
 
 State:
 
-- The branch name.
 - The files created.
 - The puzzle title.
 - Which parts have tests, and whether part 2 is still locked.
 - That the tests intentionally fail until the user implements the stubs.
-- That the changes are uncommitted.
+- That the changes are uncommitted and no branch was created or changed.
 
 Do not include solution ideas, formulas, or an implementation plan.
