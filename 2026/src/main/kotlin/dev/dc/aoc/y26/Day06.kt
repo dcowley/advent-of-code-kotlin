@@ -1,9 +1,22 @@
 package dev.dc.aoc.y26
 
 import dev.dc.aoc.data.getInput
+import dev.dc.aoc.shared.x
+import dev.dc.aoc.shared.y
 import kotlin.math.sqrt
 
 object Day06 {
+    private val transforms = listOf<(Int, Int) -> Pair<Int, Int>>(
+        { x, y -> x to y },
+        { x, y -> x to -y },
+        { x, y -> -x to y },
+        { x, y -> -x to -y },
+        { x, y -> y to x },
+        { x, y -> y to -x },
+        { x, y -> -y to x },
+        { x, y -> -y to -x },
+    )
+
     fun part1(input: String): Int {
         val (n, grid) = solve(input)
 
@@ -58,29 +71,19 @@ object Day06 {
             }
         }
 
-        val (gx1, gy1) = lookup[1]!!
-        val (gx2, gy2) = lookup[2]!!
-        val (gx3, gy3) = lookup[3]!!
+        val g1 = lookup[1]!!
+        val g2 = lookup[2]!!
+        val g3 = lookup[3]!!
+        val gn = lookup[target]!!
 
-        val (wx1, wy1) = anchors[1]!!
-        val (wx2, wy2) = anchors[2]!!
-        val (wx3, wy3) = anchors[3]!!
+        val w1 = anchors[1]!!
+        val w2 = anchors[2]!!
+        val w3 = anchors[3]!!
 
-        val dgx = gx2 - gx1
-        val dgy = gy2 - gy1
-        val dwx = wx2 - wx1
-        val dwy = wy2 - wy1
-
-        val transforms = listOf<(Int, Int) -> Pair<Int, Int>>(
-            { x, y -> x to y },
-            { x, y -> x to -y},
-            { x, y -> -x to y},
-            { x, y -> -x to -y },
-            { x, y -> y to x},
-            { x, y -> y to -x},
-            { x, y -> -y to x },
-            { x, y -> -y to -x},
-        )
+        val dgx = g2.x - g1.x
+        val dgy = g2.y - g1.y
+        val dwx = w2.x - w1.x
+        val dwy = w2.y - w1.y
 
         for (r in transforms) {
             val (rx, ry) = r(dgx, dgy)
@@ -90,24 +93,43 @@ object Day06 {
                 else -> continue
             }
 
-            if (rx * s != dwx || ry * s != dwy) continue
-
-            val (rgx1, rgy1) = r(gx1, gy1)
-            val tx = wx1 - s * rgx1
-            val ty = wy1 - s * rgy1
-
-            val (rgx3, rgy3) = r(gx3, gy3)
-            val wx3Mapped = tx + s * rgx3
-            val wy3Mapped = ty + s * rgy3
-            if (wx3Mapped != wx3 || wy3Mapped != wy3) continue
-
-            return lookup.getValue(target)
-                .let { (gxt, gyt) -> r(gxt, gyt) }
-                .let { (rxt, ryt) -> (tx + s * rxt to ty + s * ryt) }
-                .let { (wxt, wyt) -> "$wxt,$wyt" }
+            if (dwx == s * rx && dwy == s * ry) {
+                val t = translation(g1, w1, s, r)
+                if (transform(g3, t, s, r) == w3) {
+                    return transform(gn, t, s, r).let {
+                        (x, y) -> "$x,$y"
+                    }
+                }
+            }
         }
 
         error("No solution!")
+    }
+
+    private fun translation(
+        g: Pair<Int, Int>,
+        w: Pair<Int, Int>,
+        s: Int,
+        r: (Int, Int) -> Pair<Int, Int>
+    ): Pair<Int, Int> {
+        val (gx, gy) = g
+        val (wx, wy) = w
+        val (rx, ry) = r(gx, gy)
+
+        return (wx - s * rx) to (wy - s * ry)
+    }
+
+    private fun transform(
+        g: Pair<Int, Int>,
+        t: Pair<Int, Int>,
+        s: Int,
+        r: (Int, Int) -> Pair<Int, Int>
+    ): Pair<Int, Int> {
+        val (gx, gy) = g
+        val (tx, ty) = t
+        val (rx, ry) = r(gx, gy)
+
+        return (tx + s * rx) to (ty + s * ry)
     }
 }
 
