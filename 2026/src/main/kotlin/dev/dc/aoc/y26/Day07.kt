@@ -1,12 +1,10 @@
 package dev.dc.aoc.y26
 
 import dev.dc.aoc.data.getInput
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 object Day07 {
-    private val parsers = mapOf<Regex, (MatchResult) -> Unit>(
-
-    )
-
     data class Coordinates(val x: Int, val y: Int)
 
     sealed interface Operation {
@@ -64,7 +62,110 @@ object Day07 {
         return search("SHOVEL").let { "${it.x},${it.y}" }
     }
 
-    fun part2(input: String): String = TODO("Not implemented")
+    // Part 2 AI-assisted with OpenCode (Big Pickle).
+    fun part2(input: String): String {
+        val rules = mutableListOf<Pair<String, Operation>>()
+        Regex("(?<l>\\w+) is at (?<x>\\d+),(?<y>\\d+)").findAll(input).forEach {
+            val (l, x, y) = it.destructured
+            rules += l to Operation.At(Coordinates(x.toInt(), y.toInt()))
+        }
+        Regex("(?<l0>\\w+) is (?<x>[+-]\\d+),(?<y>[+-]\\d+) from (?<l1>\\w+)").findAll(input).forEach { matchResult ->
+            val (l0, x, y, l1) = matchResult.destructured
+            rules += l0 to Operation.DistanceFrom(l1, Coordinates(x.toInt(), y.toInt()))
+        }
+        Regex("(?<l0>\\w+) is between (?<l1>\\w+) and (?<l2>\\w+)").findAll(input).forEach { matchResult ->
+            val (l0, l1, l2) = matchResult.destructured
+            rules += l0 to Operation.Midpoint(l1, l2)
+        }
+
+        val names = buildSet {
+            rules.forEach { (location, op) ->
+                add(location)
+
+                when (op) {
+                    is Operation.At -> {}
+                    is Operation.DistanceFrom -> add(op.location)
+                    is Operation.Midpoint -> {
+                        add(op.location1)
+                        add(op.location2)
+                    }
+                }
+            }
+        }
+
+        val idx = names.withIndex().associate { it.value to it.index }
+        val m = names.size
+
+        fun solve(axis: (Coordinates) -> Int): FloatArray {
+            // one row per rule, m variable columns + 1 rhs column
+            val a = Array(rules.size) { FloatArray(m + 1) }
+
+            rules.forEachIndexed { row, (name, op) ->
+                when (op) {
+                    is Operation.At -> {
+                        a[row][idx.getValue(name)] = 1f
+                        a[row][m] = axis(op.coordinates).toFloat()
+                    }
+
+                    is Operation.DistanceFrom -> {
+                        a[row][idx.getValue(name)] = 1f
+                        a[row][idx.getValue(op.location)] = -1f
+                        a[row][m] = axis(op.vector).toFloat()
+                    }
+
+                    is Operation.Midpoint -> {
+                        a[row][idx.getValue(name)] = 2f
+                        a[row][idx.getValue(op.location1)] = -1f
+                        a[row][idx.getValue(op.location2)] = -1f
+                        a[row][m] = 0f
+                    }
+                }
+            }
+            return gauss(a, m)
+        }
+
+        val xs = solve { it.x }
+        val ys = solve { it.y }
+        val i = idx.getValue("X")
+        return "${xs[i].roundToInt()},${ys[i].roundToInt()}"
+    }
+
+    private fun gauss(a: Array<FloatArray>, m: Int): FloatArray {
+        var row = 0
+        for (col in 0 until m) {
+            val pivot = (row until a.size)
+                .firstOrNull { abs(a[it][col]) != 0f }
+                ?: continue
+
+            val tmp = a[row]
+            a[row] = a[pivot]
+            a[pivot] = tmp
+
+            val div = a[row][col]
+            for (j in col..m) {
+                a[row][j] /= div
+            }
+
+            for (r in a.indices) {
+                val factor = a[r][col]
+                if (r == row || factor == 0f) continue
+                for (j in col..m) a[r][j] -= factor * a[row][j]
+            }
+
+            row++
+            if (row == a.size) {
+                break
+            }
+        }
+
+        val result = FloatArray(m)
+        for (r in a.indices) {
+            val col = (0 until m).firstOrNull { abs(a[r][it]) != 0f } ?: continue
+            result[col] = a[r][m]
+        }
+
+        return result
+    }
 }
 
 suspend fun main() {
