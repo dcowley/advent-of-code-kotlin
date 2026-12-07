@@ -2,6 +2,7 @@ package dev.dc.aoc.y26
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class Day07Test {
     @Test
@@ -21,5 +22,17 @@ class Day07Test {
                 """.trimIndent()
             )
         )
+    }
+
+    @Test
+    fun part2RejectsInconsistentRules() {
+        assertFailsWith<IllegalArgumentException> {
+            Day07.part2(
+                """
+                X is at 1,0
+                X is at 2,0
+                """.trimIndent()
+            )
+        }
     }
 }

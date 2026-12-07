@@ -24,6 +24,8 @@ private data class LocationRuleDefinition(
 )
 
 object Day07 {
+    private const val GAUSS_EPSILON = 1e-10
+
     private fun parse(input: String) = buildList {
         Regex("(?<l>\\w+) is at (?<x>\\d+),(?<y>\\d+)").findAll(input).forEach {
             it.destructured.let { (l, x, y) ->
@@ -57,10 +59,11 @@ object Day07 {
         return resolve("SHOVEL").let { "${it.x},${it.y}" }
     }
 
-    // Part 2 AI-assisted with OpenCode (Big Pickle).
+    // Part 2 AI-assisted with OpenCode (Big Pickle) and Junie (gpt-6-luna).
     fun part2(input: String): String {
         val rules = parse(input)
-        val names = buildSet {
+
+        val locationToIndex = buildSet {
             rules.forEach { (location, rule) ->
                 add(location)
 
@@ -73,33 +76,32 @@ object Day07 {
                     }
                 }
             }
-        }
+        }.withIndex().associate { it.value to it.index }
 
-        val idx = names.withIndex().associate { it.value to it.index }
-        val m = names.size
+        val m = locationToIndex.size
 
-        fun solve(axis: (Int, Int) -> Int): FloatArray {
+        fun solve(axis: (Int, Int) -> Int): DoubleArray {
             // one row per rule, m variable columns + 1 rhs column
-            val a = Array(rules.size) { FloatArray(m + 1) }
+            val a = Array(rules.size) { DoubleArray(m + 1) }
 
             rules.forEachIndexed { row, (name, rule) ->
                 when (rule) {
                     is At -> {
-                        a[row][idx.getValue(name)] = 1f
-                        a[row][m] = axis(rule.point.x, rule.point.y).toFloat()
+                        a[row][locationToIndex.getValue(name)] = 1.0
+                        a[row][m] = axis(rule.point.x, rule.point.y).toDouble()
                     }
 
                     is OffsetFrom -> {
-                        a[row][idx.getValue(name)] = 1f
-                        a[row][idx.getValue(rule.location)] = -1f
-                        a[row][m] = axis(rule.offset.dx, rule.offset.dy).toFloat()
+                        a[row][locationToIndex.getValue(name)] = 1.0
+                        a[row][locationToIndex.getValue(rule.location)] = -1.0
+                        a[row][m] = axis(rule.offset.dx, rule.offset.dy).toDouble()
                     }
 
                     is MidpointOf -> {
-                        a[row][idx.getValue(name)] = 2f
-                        a[row][idx.getValue(rule.location1)] = -1f
-                        a[row][idx.getValue(rule.location2)] = -1f
-                        a[row][m] = 0f
+                        a[row][locationToIndex.getValue(name)] = 2.0
+                        a[row][locationToIndex.getValue(rule.location1)] = -1.0
+                        a[row][locationToIndex.getValue(rule.location2)] = -1.0
+                        a[row][m] = 0.0
                     }
                 }
             }
@@ -108,14 +110,17 @@ object Day07 {
 
         val xs = solve { x, _ -> x }
         val ys = solve { _, y -> y }
-        val i = idx.getValue("X")
+        val i = locationToIndex.getValue("X")
         return "${xs[i].roundToInt()},${ys[i].roundToInt()}"
     }
 
-    private fun gauss(a: Array<FloatArray>, m: Int): FloatArray {
+    // Gaussian elimination AI-assisted with OpenCode (Big Pickle) and Junie (gpt-6-luna).
+    private fun gauss(a: Array<DoubleArray>, m: Int): DoubleArray {
+        val rhsTolerance = GAUSS_EPSILON * maxOf(1.0, a.maxOfOrNull { abs(it[m]) } ?: 0.0)
+
         var row = 0
         for (col in 0 until m) {
-            val pivot = (row until a.size).firstOrNull { abs(a[it][col]) != 0f } ?: continue
+            val pivot = (row until a.size).firstOrNull { abs(a[it][col]) > GAUSS_EPSILON } ?: continue
 
             val tmp = a[row]
             a[row] = a[pivot]
@@ -128,7 +133,7 @@ object Day07 {
 
             for (r in a.indices) {
                 val factor = a[r][col]
-                if (r == row || factor == 0f) continue
+                if (r == row || abs(factor) <= GAUSS_EPSILON) continue
                 for (j in col..m) a[r][j] -= factor * a[row][j]
             }
 
@@ -138,12 +143,18 @@ object Day07 {
             }
         }
 
-        val result = FloatArray(m)
-        for (r in a.indices) {
-            val col = (0 until m).firstOrNull { abs(a[r][it]) != 0f } ?: continue
-            result[col] = a[r][m]
+        a.forEachIndexed { index, values ->
+            val hasCoefficients = (0 until m).any { abs(values[it]) > GAUSS_EPSILON }
+            require(hasCoefficients || abs(values[m]) <= rhsTolerance) {
+                "Inconsistent system: row $index has no variable coefficients but RHS ${values[m]}"
+            }
         }
 
+        val result = DoubleArray(m)
+        for (r in a.indices) {
+            val col = (0 until m).firstOrNull { abs(a[r][it]) > GAUSS_EPSILON } ?: continue
+            result[col] = a[r][m]
+        }
         return result
     }
 }
