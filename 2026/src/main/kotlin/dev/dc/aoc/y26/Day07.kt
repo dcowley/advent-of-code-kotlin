@@ -4,90 +4,72 @@ import dev.dc.aoc.data.getInput
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-object Day07 {
-    data class Coordinates(val x: Int, val y: Int)
+private data class Point(val x: Int, val y: Int) {
+    operator fun plus(other: Point) = Point(x + other.x, y + other.y)
+    operator fun div(other: Int) = Point(x / other, y / other)
 
-    sealed interface Operation {
-        data class At(val coordinates: Coordinates) : Operation
-        data class DistanceFrom(val location: String, val vector: Coordinates) : Operation
-        data class Midpoint(val location1: String, val location2: String) : Operation
+    operator fun plus(other: Offset) = Point(x + other.dx, y + other.dy)
+}
+
+private data class Offset(val dx: Int, val dy: Int)
+
+private sealed interface LocationRule
+private data class At(val point: Point) : LocationRule
+private data class OffsetFrom(val location: String, val offset: Offset) : LocationRule
+private data class MidpointOf(val location1: String, val location2: String) : LocationRule
+
+private data class LocationRuleDefinition(
+    val location: String,
+    val rule: LocationRule
+)
+
+object Day07 {
+    private fun parse(input: String) = buildList {
+        Regex("(?<l>\\w+) is at (?<x>\\d+),(?<y>\\d+)").findAll(input).forEach {
+            it.destructured.let { (l, x, y) ->
+                add(LocationRuleDefinition(l, At(Point(x.toInt(), y.toInt()))))
+            }
+        }
+        Regex("(?<l0>\\w+) is (?<x>[+-]\\d+),(?<y>[+-]\\d+) from (?<l1>\\w+)").findAll(input).forEach {
+            it.destructured.let { (l0, x, y, l1) ->
+                add(LocationRuleDefinition(l0, OffsetFrom(l1, Offset(x.toInt(), y.toInt()))))
+            }
+        }
+        Regex("(?<l0>\\w+) is between (?<l1>\\w+) and (?<l2>\\w+)").findAll(input).forEach {
+            it.destructured.let { (l0, l1, l2) ->
+                add(LocationRuleDefinition(l0, MidpointOf(l1, l2)))
+            }
+        }
     }
 
     fun part1(input: String): String {
-        val directions = mutableMapOf<String, Operation>()
-        // TODO: build map, find all matches instead of matching per line
-        for (line in input.lines()) {
-            Regex("(?<l>\\w+) is at (?<x>\\d+),(?<y>\\d+)").find(line)?.let { result ->
-                val (l, x, y) = result.destructured
-                directions[l] = Operation.At(Coordinates(x.toInt(), y.toInt()))
-                continue
-            }
+        val rules = parse(input).associate { it.location to it.rule }
+        val memo = mutableMapOf<String, Point>()
 
-            Regex("(?<l0>\\w+) is (?<x>[+-]\\d+),(?<y>[+-]\\d+) from (?<l1>\\w+)").find(line)?.let { matchResult ->
-                val (l0, x, y, l1) = matchResult.destructured
-                directions[l0] = Operation.DistanceFrom(l1, Coordinates(x.toInt(), y.toInt()))
-                continue
-            }
-
-            Regex("(?<l0>\\w+) is between (?<l1>\\w+) and (?<l2>\\w+)").find(line)?.let { matchResult ->
-                val (l0, l1, l2) = matchResult.destructured
-                directions[l0] = Operation.Midpoint(l1, l2)
-                continue
+        fun resolve(location: String): Point = memo.getOrPut(location) {
+            when (val rule = rules.getValue(location)) {
+                is At -> rule.point
+                is OffsetFrom -> resolve(rule.location) + rule.offset
+                is MidpointOf -> (resolve(rule.location1) + resolve(rule.location2)) / 2
             }
         }
 
-        val memo = mutableMapOf<String, Coordinates>()
-
-        fun search(location: String): Coordinates = memo.getOrPut(location) {
-            when (val op = directions.getValue(location)) {
-                is Operation.At -> {
-                    op.coordinates
-                }
-
-                is Operation.DistanceFrom -> {
-                    val a = search(op.location)
-
-                    Coordinates(a.x + op.vector.x, a.y + op.vector.y)
-                }
-
-                is Operation.Midpoint -> {
-                    val a = search(op.location1)
-                    val b = search(op.location2)
-
-                    Coordinates((a.x + b.x) / 2, (a.y + b.y) / 2) // TODO: operator overload
-                }
-            }
-        }
-
-        return search("SHOVEL").let { "${it.x},${it.y}" }
+        return resolve("SHOVEL").let { "${it.x},${it.y}" }
     }
 
     // Part 2 AI-assisted with OpenCode (Big Pickle).
     fun part2(input: String): String {
-        val rules = mutableListOf<Pair<String, Operation>>()
-        Regex("(?<l>\\w+) is at (?<x>\\d+),(?<y>\\d+)").findAll(input).forEach {
-            val (l, x, y) = it.destructured
-            rules += l to Operation.At(Coordinates(x.toInt(), y.toInt()))
-        }
-        Regex("(?<l0>\\w+) is (?<x>[+-]\\d+),(?<y>[+-]\\d+) from (?<l1>\\w+)").findAll(input).forEach { matchResult ->
-            val (l0, x, y, l1) = matchResult.destructured
-            rules += l0 to Operation.DistanceFrom(l1, Coordinates(x.toInt(), y.toInt()))
-        }
-        Regex("(?<l0>\\w+) is between (?<l1>\\w+) and (?<l2>\\w+)").findAll(input).forEach { matchResult ->
-            val (l0, l1, l2) = matchResult.destructured
-            rules += l0 to Operation.Midpoint(l1, l2)
-        }
-
+        val rules = parse(input)
         val names = buildSet {
-            rules.forEach { (location, op) ->
+            rules.forEach { (location, rule) ->
                 add(location)
 
-                when (op) {
-                    is Operation.At -> {}
-                    is Operation.DistanceFrom -> add(op.location)
-                    is Operation.Midpoint -> {
-                        add(op.location1)
-                        add(op.location2)
+                when (rule) {
+                    is At -> {}
+                    is OffsetFrom -> add(rule.location)
+                    is MidpointOf -> {
+                        add(rule.location1)
+                        add(rule.location2)
                     }
                 }
             }
@@ -96,27 +78,27 @@ object Day07 {
         val idx = names.withIndex().associate { it.value to it.index }
         val m = names.size
 
-        fun solve(axis: (Coordinates) -> Int): FloatArray {
+        fun solve(axis: (Int, Int) -> Int): FloatArray {
             // one row per rule, m variable columns + 1 rhs column
             val a = Array(rules.size) { FloatArray(m + 1) }
 
-            rules.forEachIndexed { row, (name, op) ->
-                when (op) {
-                    is Operation.At -> {
+            rules.forEachIndexed { row, (name, rule) ->
+                when (rule) {
+                    is At -> {
                         a[row][idx.getValue(name)] = 1f
-                        a[row][m] = axis(op.coordinates).toFloat()
+                        a[row][m] = axis(rule.point.x, rule.point.y).toFloat()
                     }
 
-                    is Operation.DistanceFrom -> {
+                    is OffsetFrom -> {
                         a[row][idx.getValue(name)] = 1f
-                        a[row][idx.getValue(op.location)] = -1f
-                        a[row][m] = axis(op.vector).toFloat()
+                        a[row][idx.getValue(rule.location)] = -1f
+                        a[row][m] = axis(rule.offset.dx, rule.offset.dy).toFloat()
                     }
 
-                    is Operation.Midpoint -> {
+                    is MidpointOf -> {
                         a[row][idx.getValue(name)] = 2f
-                        a[row][idx.getValue(op.location1)] = -1f
-                        a[row][idx.getValue(op.location2)] = -1f
+                        a[row][idx.getValue(rule.location1)] = -1f
+                        a[row][idx.getValue(rule.location2)] = -1f
                         a[row][m] = 0f
                     }
                 }
@@ -124,8 +106,8 @@ object Day07 {
             return gauss(a, m)
         }
 
-        val xs = solve { it.x }
-        val ys = solve { it.y }
+        val xs = solve { x, _ -> x }
+        val ys = solve { _, y -> y }
         val i = idx.getValue("X")
         return "${xs[i].roundToInt()},${ys[i].roundToInt()}"
     }
@@ -133,9 +115,7 @@ object Day07 {
     private fun gauss(a: Array<FloatArray>, m: Int): FloatArray {
         var row = 0
         for (col in 0 until m) {
-            val pivot = (row until a.size)
-                .firstOrNull { abs(a[it][col]) != 0f }
-                ?: continue
+            val pivot = (row until a.size).firstOrNull { abs(a[it][col]) != 0f } ?: continue
 
             val tmp = a[row]
             a[row] = a[pivot]
