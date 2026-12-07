@@ -5,10 +5,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private data class Point(val x: Int, val y: Int) {
-    operator fun plus(other: Point) = Point(x + other.x, y + other.y)
-    operator fun div(other: Int) = Point(x / other, y / other)
-
     operator fun plus(other: Offset) = Point(x + other.dx, y + other.dy)
+
+    fun midpoint(other: Point) = Point(
+        x = (x + other.x) / 2,
+        y = (y + other.y) / 2
+    )
 }
 
 private data class Offset(val dx: Int, val dy: Int)
@@ -52,7 +54,7 @@ object Day07 {
             when (val rule = rules.getValue(location)) {
                 is At -> rule.point
                 is OffsetFrom -> resolve(rule.location) + rule.offset
-                is MidpointOf -> (resolve(rule.location1) + resolve(rule.location2)) / 2
+                is MidpointOf -> resolve(rule.location1).midpoint(resolve(rule.location2))
             }
         }
 
