@@ -17,4 +17,18 @@ class Day08Test {
             )
         )
     }
+
+    @Test
+    fun part2() {
+        assertEquals(
+            "edebcaac",
+            Day08.part2(
+                """
+                Seed: abcde
+                Password start: 60
+                Password length: 8
+                """.trimIndent()
+            )
+        )
+    }
 }
