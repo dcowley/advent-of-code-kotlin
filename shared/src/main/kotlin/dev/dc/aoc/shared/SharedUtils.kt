@@ -16,6 +16,7 @@ fun String.md5() = BigInteger(1, MessageDigest.getInstance("MD5").digest(toByteA
     .padStart(32, '0')
 
 typealias Node = Pair<Int, Int>
+typealias Point = Pair<Int, Int>
 
 val Node.x
     get() = first
